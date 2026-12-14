@@ -9,6 +9,7 @@
         <lupasearch>
             <index>
                 <batch_size>100</batch_size>
+                <retry_delay>5</retry_delay>
                 <product>
                     <enable_product_content_hash_check>1</enable_product_content_hash_check>
                     <attribute_max_product_size>10000</attribute_max_product_size>

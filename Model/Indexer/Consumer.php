@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LupaSearch\LupaSearchPlugin\Model\Indexer;
 
 use LupaSearch\LupaSearchPlugin\Model\BatchInterface;
+use LupaSearch\LupaSearchPlugin\Model\Config\IndexConfigInterface;
 use InvalidArgumentException;
 use LupaSearch\Exceptions\BadResponseException;
 use Magento\Framework\App\Area;
@@ -29,13 +30,16 @@ class Consumer
 
     private string $topic;
 
+    private IndexConfigInterface $indexConfig;
+
     public function __construct(
         PartialIndexerInterface $partialIndexer,
         PublisherInterface $publisher,
         Emulation $emulation,
         AreaList $areaList,
         LoggerInterface $logger,
-        string $topic
+        string $topic,
+        IndexConfigInterface $indexConfig
     ) {
         $this->partialIndexer = $partialIndexer;
         $this->publisher = $publisher;
@@ -43,6 +47,7 @@ class Consumer
         $this->areaList = $areaList;
         $this->logger = $logger;
         $this->topic = $topic;
+        $this->indexConfig = $indexConfig;
     }
 
     public function process(BatchInterface $batch): void
@@ -56,10 +61,24 @@ class Consumer
             }
 
             $this->partialIndexer->reindex($batch->getIds(), $batch->getStoreId());
-            $this->emulation->stopEnvironmentEmulation();
         } catch (BadResponseException $exception) {
+            $this->waitBeforeRetry();
             $this->repeat($batch);
+        } finally {
+            $this->emulation->stopEnvironmentEmulation();
         }
+    }
+
+    private function waitBeforeRetry(): void
+    {
+        $delay = $this->indexConfig->getRetryDelay();
+
+        if ($delay <= 0) {
+            return;
+        }
+
+        // phpcs:ignore Magento2.Functions.DiscouragedFunction
+        sleep($delay);
     }
 
     private function repeat(BatchInterface $batch): void

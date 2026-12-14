@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace LupaSearch\LupaSearchPlugin\Model\Indexer;
 
 use LupaSearch\LupaSearchPlugin\Model\Adapter\SearchEngineAdapterInterface;
+use LupaSearch\LupaSearchPlugin\Model\Filter\CommittableDataFilterInterface;
 use LupaSearch\LupaSearchPlugin\Model\Filter\DataFilterInterface;
 use LupaSearch\LupaSearchPlugin\Model\Indexer\Product\IdListResolverInterface;
 use LupaSearch\LupaSearchPlugin\Model\ResourceModel\DeleteProductHashes;
 use Exception;
 use LupaSearch\Exceptions\ApiException;
 use LupaSearch\Exceptions\BadResponseException;
+use LupaSearch\Exceptions\TooManyRequestsException;
+use LupaSearch\Exceptions\TooManyRetriesException;
 use LupaSearch\Handlers\ErrorHandlerInterface;
 use Magento\Framework\Event\Manager as EventManager;
 use Psr\Log\LoggerInterface;
@@ -89,6 +92,7 @@ class PartialIndexer implements PartialIndexerInterface
             }
 
             $batchKey = $this->sendData($data);
+            $this->commitData($data, $storeId, $batchKey);
         } catch (BadResponseException $exception) {
             $this->logger->alert($exception->getMessage());
 
@@ -122,6 +126,19 @@ class PartialIndexer implements PartialIndexerInterface
     }
 
     /**
+     * @param array<array<string|int|float|array<string>>> $data
+     * @throws Exception
+     */
+    protected function commitData(array $data, int $storeId, string $batchKey): void
+    {
+        if ('' === $batchKey || !$this->dataFilter instanceof CommittableDataFilterInterface) {
+            return;
+        }
+
+        $this->dataFilter->commit($data, $storeId);
+    }
+
+    /**
      * @param array<string|int|float|array<string>> $data
      * @throws ApiException
      */
@@ -130,7 +147,7 @@ class PartialIndexer implements PartialIndexerInterface
         try {
            return $this->searchEngineAdapter->addDocuments($data);
         } catch (Throwable $exception) {
-            $this->errorHandler->handle($exception);
+            $this->handleError($exception);
         }
 
         return '';
@@ -145,7 +162,7 @@ class PartialIndexer implements PartialIndexerInterface
         try {
            return $this->searchEngineAdapter->updateDocuments($data);
         } catch (Throwable $exception) {
-            $this->errorHandler->handle($exception);
+            $this->handleError($exception);
         }
 
         return '';
@@ -161,7 +178,28 @@ class PartialIndexer implements PartialIndexerInterface
             $this->searchEngineAdapter->deleteDocuments($ids);
         } catch (Throwable $exception) {
             $this->logger->error($exception);
-            $this->errorHandler->handle($exception);
+            $this->handleError($exception);
         }
+    }
+
+    /**
+     * @throws ApiException
+     * @throws BadResponseException
+     */
+    private function handleError(Throwable $exception): void
+    {
+        if ($this->isRetryable($exception)) {
+            throw $exception;
+        }
+
+        $this->errorHandler->handle($exception);
+    }
+
+    private function isRetryable(Throwable $exception): bool
+    {
+        $cause = $exception->getPrevious();
+
+        return $exception instanceof BadResponseException
+            && ($cause instanceof TooManyRequestsException || $cause instanceof TooManyRetriesException);
     }
 }

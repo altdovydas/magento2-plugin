@@ -11,4 +11,6 @@ interface IndexConfigInterface
     public function getBatchSize(): int;
 
     public function shouldIncludeIndexingLogs(): bool;
+
+    public function getRetryDelay(): int;
 }

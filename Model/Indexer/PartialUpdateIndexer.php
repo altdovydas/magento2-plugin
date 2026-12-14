@@ -7,6 +7,8 @@ namespace LupaSearch\LupaSearchPlugin\Model\Indexer;
 use LupaSearch\LupaSearchPlugin\Model\Adapter\SearchEngineAdapterInterface;
 use LupaSearch\Exceptions\ApiException;
 use LupaSearch\Exceptions\BadResponseException;
+use LupaSearch\Exceptions\TooManyRequestsException;
+use LupaSearch\Exceptions\TooManyRetriesException;
 use LupaSearch\Handlers\ErrorHandlerInterface;
 use Magento\Framework\Event\Manager as EventManager;
 use Psr\Log\LoggerInterface;
@@ -78,15 +80,28 @@ class PartialUpdateIndexer implements PartialIndexerInterface
     /**
      * @param array<string|int|float|array<string>> $data
      * @throws ApiException
+     * @throws BadResponseException
      */
     protected function updateData(array $data): string
     {
         try {
             return $this->searchEngineAdapter->updateDocuments($data);
         } catch (Throwable $exception) {
+            if ($this->isRetryable($exception)) {
+                throw $exception;
+            }
+
             $this->errorHandler->handle($exception);
         }
 
         return '';
+    }
+
+    private function isRetryable(Throwable $exception): bool
+    {
+        $cause = $exception->getPrevious();
+
+        return $exception instanceof BadResponseException
+            && ($cause instanceof TooManyRequestsException || $cause instanceof TooManyRetriesException);
     }
 }

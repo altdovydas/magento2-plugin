@@ -15,7 +15,7 @@ use Magento\Framework\Serialize\SerializerInterface;
 use function array_keys;
 use function md5;
 
-class NonChangedProductsDataFilter implements DataFilterInterface
+class NonChangedProductsDataFilter implements CommittableDataFilterInterface
 {
     private GetProductHashesByProductIds $getProductHashesByProductIds;
 
@@ -62,18 +62,25 @@ class NonChangedProductsDataFilter implements DataFilterInterface
                 continue;
             }
 
-            unset($data[$id], $newHashes[$id]);
+            unset($data[$id]);
         }
-
-        if (!$newHashes) {
-            return $data;
-        }
-
-        $hashesForUpdating = $this->formatter->format($newHashes, $storeId);
-
-        $this->updateProductHashes->execute($hashesForUpdating);
 
         return $data;
+    }
+
+    /**
+     * @param array<array<string|int|float|array<string>>> $data
+     * @throws Exception
+     */
+    public function commit(array $data, int $storeId): void
+    {
+        if (!$data || !$this->productConfig->isHashCheckEnabled($storeId)) {
+            return;
+        }
+
+        $hashesForUpdating = $this->formatter->format($this->getHashesFromData($data), $storeId);
+
+        $this->updateProductHashes->execute($hashesForUpdating);
     }
 
     /**

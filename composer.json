@@ -1,6 +1,6 @@
 {
     "name": "lupasearch/magento2-lupasearch-plugin",
-    "version": "1.6.0",
+    "version": "1.6.1",
     "description": "LupaSearch module",
     "type": "magento2-module",
     "config": {
@@ -33,7 +33,7 @@
         "monolog/monolog": "*",
         "symfony/console": "*",
         "psr/log": "*",
-        "lupasearch/magento2-lupasearch-plugin-core": "~1.1.0"
+        "lupasearch/magento2-lupasearch-plugin-core": "~1.1.3"
     },
     "require-dev": {
         "phpunit/phpunit": "^9",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace LupaSearch\LupaSearchPlugin\Test\Unit\Model\Indexer;
 
 use LupaSearch\LupaSearchPlugin\Model\BatchInterface;
+use LupaSearch\LupaSearchPlugin\Model\Config\IndexConfigInterface;
 use LupaSearch\LupaSearchPlugin\Model\Indexer\Consumer;
 use LupaSearch\LupaSearchPlugin\Model\Indexer\PartialIndexerInterface;
 use InvalidArgumentException;
@@ -34,6 +35,8 @@ class ConsumerTest extends TestCase
     private MockObject $logger;
 
     private MockObject $batch;
+
+    private MockObject $indexConfig;
 
     private string $topic = 'lupasearch.product.index';
 
@@ -147,6 +150,48 @@ class ConsumerTest extends TestCase
         $this->object->process($this->batch);
     }
 
+    public function testProcessBadResponseWaitsStopsEmulationAndRepublishes(): void
+    {
+        $this->batch->method('getIds')->willReturn([1]);
+        $this->batch->method('getStoreId')->willReturn(1);
+
+        $this->partialIndexer
+            ->method('reindex')
+            ->willThrowException(new BadResponseException('Too Many Requests', 429));
+
+        $this->indexConfig
+            ->expects(self::once())
+            ->method('getRetryDelay')
+            ->willReturn(0);
+
+        $this->emulation
+            ->expects(self::once())
+            ->method('stopEnvironmentEmulation');
+
+        $this->publisher
+            ->expects(self::once())
+            ->method('publish')
+            ->with($this->topic, $this->batch);
+
+        $this->object->process($this->batch);
+    }
+
+    public function testProcessSuccessDoesNotWait(): void
+    {
+        $this->batch->method('getIds')->willReturn([1]);
+        $this->batch->method('getStoreId')->willReturn(1);
+
+        $this->indexConfig
+            ->expects(self::never())
+            ->method('getRetryDelay');
+
+        $this->emulation
+            ->expects(self::once())
+            ->method('stopEnvironmentEmulation');
+
+        $this->object->process($this->batch);
+    }
+
     protected function setUp(): void
     {
         $this->partialIndexer = $this->createMock(PartialIndexerInterface::class);
@@ -155,6 +200,7 @@ class ConsumerTest extends TestCase
         $this->areaList = $this->createMock(AreaList::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->batch = $this->createMock(BatchInterface::class);
+        $this->indexConfig = $this->createMock(IndexConfigInterface::class);
 
         $area = $this->createMock(AreaInterface::class);
         $area
@@ -171,7 +217,8 @@ class ConsumerTest extends TestCase
             $this->emulation,
             $this->areaList,
             $this->logger,
-            $this->topic
+            $this->topic,
+            $this->indexConfig
         );
     }
 }

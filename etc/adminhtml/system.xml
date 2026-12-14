@@ -36,6 +36,11 @@
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                     <comment>Enable or disable logging of product IDs during indexing (e.g., for debugging purposes).</comment>
                 </field>
+                <field id="retry_delay" translate="label comment" type="text" sortOrder="27" showInDefault="1" showInWebsite="0" showInStore="0">
+                    <label>Retry Delay (seconds)</label>
+                    <validate>validate-digits</validate>
+                    <comment>When sending a batch to LupaSearch fails with a temporary error (e.g. 429 Too Many Requests, server error), the indexing consumer waits this many seconds before queueing the batch again. 0 disables the wait.</comment>
+                </field>
                 <group id="product" translate="label" type="text" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Product</label>
                     <field id="enable_product_content_hash_check" translate="label comment" type="select" sortOrder="5" showInDefault="1" showInWebsite="1" showInStore="1">
