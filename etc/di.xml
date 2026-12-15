@@ -90,6 +90,10 @@
         </arguments>
     </type>
 
+    <type name="Magento\Elasticsearch\Model\Indexer\Fulltext\Plugin\Category\Product\Action\Rows">
+        <plugin name="LupaSearch_LupaSearchPlugin_Indexer_Fulltext_Plugin_Category_Product_Action_Rows" type="LupaSearch\LupaSearchPlugin\Plugin\Model\Indexer\Fulltext\Plugin\Category\Product\Action\RowsPlugin"/>
+    </type>
+
     <type name="Magento\CatalogSearch\Model\Indexer\Fulltext\Action\Full">
         <plugin name="LupaSearch_LupaSearchPlugin_Indexer_Fulltext_Action_Full" type="LupaSearch\LupaSearchPlugin\Plugin\Model\Indexer\Fulltext\Action\FullPlugin"/>
     </type>
